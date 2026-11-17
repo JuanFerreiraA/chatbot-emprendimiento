@@ -26,4 +26,5 @@ export const TABLAS_TIEMPO_REAL = [
   'mensajes',
   'lista_espera',
   'conversaciones',
+  'vinculos_telegram',
 ]

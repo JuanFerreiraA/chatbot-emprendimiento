@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabaseClient'
 import { consultar, rpc } from '../lib/datos'
 import { TIPO_MENSAJE, fmtFecha, fmtFechaCorta, fmtHora, mayus, minutosEntre } from '../lib/formato'
@@ -6,14 +6,15 @@ import { useDatos, useSistema } from '../estado/Sistema'
 import { Avatar, Boton, Cargando, Icono, Vacio } from '../componentes/ui'
 import { irA } from '../lib/ruta'
 
-// Simulador de chat: muestra los mensajes que el sistema deja en la tabla
-// "mensajes" (los que el chatbot entregará por WhatsApp en la etapa 3) y
-// permite simular las respuestas del cliente para la demostración.
+// Conversaciones: muestra los mensajes de la tabla "mensajes". Con el bot de
+// Telegram (etapa 3), los clientes vinculados responden desde Telegram y el
+// personal puede escribirles desde aquí; para los clientes sin Telegram se
+// mantiene el simulador de respuestas.
 export default function Mensajes({ parametro }) {
   const { ahora } = useSistema()
 
   const { datos, cargando } = useDatos(async () => {
-    const [mensajes, recordatorios, ofertas, conversaciones] = await Promise.all([
+    const [mensajes, recordatorios, ofertas, conversaciones, vinculos] = await Promise.all([
       consultar(supabase.from('mensajes').select('*, clientes(nombre, telefono)').order('enviado_en').order('id')),
       consultar(
         supabase
@@ -29,8 +30,9 @@ export default function Mensajes({ parametro }) {
           .in('estado', ['enviada', 'vencida']),
       ),
       consultar(supabase.from('conversaciones').select('*').eq('requiere_personal', true)),
+      consultar(supabase.from('vinculos_telegram').select('telefono').eq('etapa', 'vinculado')),
     ])
-    return { mensajes, recordatorios, ofertas, conversaciones }
+    return { mensajes, recordatorios, ofertas, conversaciones, vinculos }
   })
 
   if (cargando && !datos) return <Cargando />
@@ -44,7 +46,9 @@ export default function Mensajes({ parametro }) {
     if (o.estado === 'enviada') agregar(o.cliente_id, { tipo: 'oferta', ...o })
     else if (o.estado === 'vencida' && recActiva && !o.respuesta) agregar(o.cliente_id, { tipo: 'tardia', ...o })
   }
-  const derivados = new Set((datos?.conversaciones ?? []).map((c) => c.cliente_id))
+  const derivadas = new Map((datos?.conversaciones ?? []).map((c) => [c.cliente_id, c]))
+  const derivados = new Set(derivadas.keys())
+  const conTelegram = new Set((datos?.vinculos ?? []).map((v) => v.telefono))
 
   // Conversaciones agrupadas por cliente, la más reciente primero.
   const porCliente = new Map()
@@ -69,7 +73,7 @@ export default function Mensajes({ parametro }) {
       <div className="flex min-h-0 flex-col border-r border-slate-200">
         <div className="border-b border-slate-100 px-4 py-3">
           <p className="text-sm font-semibold text-slate-900">Conversaciones</p>
-          <p className="text-xs text-slate-500">Mensajes que el chatbot entregará por WhatsApp</p>
+          <p className="text-xs text-slate-500">Mensajes del asistente por Telegram</p>
         </div>
         <ul className="flex-1 overflow-y-auto">
           {conversaciones.length === 0 && (
@@ -104,6 +108,9 @@ export default function Mensajes({ parametro }) {
                       {derivados.has(c.id) && (
                         <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700">Requiere personal</span>
                       )}
+                      {conTelegram.has(c.cliente?.telefono) && (
+                        <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-700">Telegram</span>
+                      )}
                     </div>
                   </div>
                 </button>
@@ -115,7 +122,13 @@ export default function Mensajes({ parametro }) {
 
       {/* Conversación seleccionada */}
       {seleccion ? (
-        <Conversacion conv={seleccion} pendientes={pendientes[seleccion.id] ?? []} ahora={ahora} />
+        <Conversacion
+          conv={seleccion}
+          pendientes={pendientes[seleccion.id] ?? []}
+          ahora={ahora}
+          derivada={derivadas.get(seleccion.id)}
+          telegram={conTelegram.has(seleccion.cliente?.telefono)}
+        />
       ) : (
         <div className="flex items-center justify-center p-8">
           <Vacio titulo="Selecciona una conversación" />
@@ -125,9 +138,27 @@ export default function Mensajes({ parametro }) {
   )
 }
 
-function Conversacion({ conv, pendientes, ahora }) {
+function Conversacion({ conv, pendientes, ahora, derivada, telegram }) {
   const { accion, anunciarCitaRecuperada, avisar } = useSistema()
   const final = useRef(null)
+  const [borrador, setBorrador] = useState('')
+
+  // El personal escribe al cliente: queda como saliente y el bot lo entrega por Telegram.
+  const escribir = async (e) => {
+    e.preventDefault()
+    const contenido = borrador.trim()
+    if (!contenido) return
+    const r = await accion(
+      () => consultar(supabase.from('mensajes').insert({ cliente_id: conv.id, direccion: 'saliente', tipo: 'texto', contenido })),
+      { exito: { titulo: 'Mensaje enviado', texto: telegram ? 'El bot lo entrega por Telegram en unos segundos.' : 'El cliente no tiene Telegram vinculado: queda pendiente.' }, motor: false },
+    )
+    if (r !== undefined) setBorrador('')
+  }
+  const atender = () =>
+    accion(() => rpc('atender_conversacion', { p_cliente_id: conv.id }), {
+      exito: { titulo: 'Conversación atendida', texto: 'RN-30: el asistente vuelve a responder a este cliente.' },
+      motor: false,
+    })
 
   useEffect(() => {
     final.current?.scrollIntoView({ block: 'end' })
@@ -168,8 +199,23 @@ function Conversacion({ conv, pendientes, ahora }) {
           <p className="text-sm font-semibold text-slate-900">{nombre}</p>
           <p className="text-xs text-slate-500">{conv.cliente?.telefono}</p>
         </div>
-        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] text-slate-500">Simulador · WhatsApp en la etapa 3</span>
+        {telegram ? (
+          <span className="rounded-full bg-sky-100 px-2.5 py-1 text-[11px] font-medium text-sky-700">Vinculado a Telegram</span>
+        ) : (
+          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] text-slate-500">Sin Telegram · simulador</span>
+        )}
       </div>
+
+      {derivada && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-5 py-2.5">
+          <p className="text-sm text-amber-800">
+            <span className="font-semibold">Requiere personal (RN-29):</span> {derivada.motivo_derivacion ?? 'sin motivo'}
+          </p>
+          <Boton variante="primario" tamano="sm" onClick={atender}>
+            Marcar como atendida
+          </Boton>
+        </div>
+      )}
 
       <div className="flex-1 space-y-2 overflow-y-auto bg-[#efeae2] px-6 py-4">
         {conv.mensajes.map((m, i) => {
@@ -189,7 +235,13 @@ function Conversacion({ conv, pendientes, ahora }) {
                     <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">{TIPO_MENSAJE[m.tipo]}</p>
                   )}
                   <p className="whitespace-pre-wrap text-slate-800">{m.contenido}</p>
-                  <p className="mt-0.5 text-right text-[10px] text-slate-500">{fmtHora(m.enviado_en)}</p>
+                  <p className="mt-0.5 text-right text-[10px] text-slate-500">
+                    {fmtHora(m.enviado_en)}
+                    {saliente && telegram && m.entregado_en && <span className="ml-1">· entregado</span>}
+                    {saliente && telegram && !m.entregado_en && ahora && new Date(ahora) - new Date(m.enviado_en) < 12 * 3600000 && (
+                      <span className="ml-1">· pendiente</span>
+                    )}
+                  </p>
                 </div>
               </div>
             </div>
@@ -198,7 +250,28 @@ function Conversacion({ conv, pendientes, ahora }) {
         <div ref={final} />
       </div>
 
-      {/* Simulación de respuestas del cliente */}
+      {/* El personal escribe al cliente */}
+      <form onSubmit={escribir} className="flex items-center gap-2 border-t border-slate-200 bg-white px-5 py-2.5">
+        <input
+          value={borrador}
+          onChange={(e) => setBorrador(e.target.value)}
+          maxLength={1000}
+          placeholder={`Escribir a ${nombre.split(' ')[0]}${telegram ? ' por Telegram' : ''}…`}
+          className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-violet-500 focus:outline-none"
+        />
+        <Boton variante="primario" tamano="sm" type="submit" disabled={!borrador.trim()}>
+          Enviar
+        </Boton>
+      </form>
+
+      {/* Simulación de respuestas del cliente (solo para clientes sin Telegram) */}
+      {telegram ? (
+        <div className="border-t border-slate-200 bg-slate-50 px-5 py-2.5 text-xs text-slate-500">
+          {pendientes.length
+            ? 'Esperando la respuesta del cliente por Telegram.'
+            : 'El cliente responde por Telegram; el asistente atiende sus mensajes.'}
+        </div>
+      ) : (
       <div className="border-t border-slate-200 bg-slate-50 px-5 py-3">
         <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
           <Icono nombre="usuario" className="h-3.5 w-3.5" /> Simular respuesta de {nombre.split(' ')[0]}
@@ -275,6 +348,7 @@ function Conversacion({ conv, pendientes, ahora }) {
           </div>
         )}
       </div>
+      )}
     </div>
   )
 }

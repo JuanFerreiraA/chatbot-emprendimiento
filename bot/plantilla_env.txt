@@ -1,0 +1,15 @@
+# Plantilla de bot\.env (este archivo NO lleva claves).
+# 1. Crea en esta misma carpeta un archivo llamado exactamente .env
+#    (Bloc de notas > Guardar como > tipo "Todos los archivos").
+# 2. Copia estas líneas y pega cada valor justo después del signo igual,
+#    sin espacios ni comillas.
+# Guía paso a paso: Drive > Emprendimiento > 07_chatbot_telegram >
+# «Guía para conseguir las claves del bot de Telegram».
+
+SUPABASE_URL=https://wnsylarsxwmbekbfztul.supabase.co
+SUPABASE_SECRET_KEY=
+TELEGRAM_BOT_TOKEN=
+GEMINI_API_KEY=
+
+# Opcional (si no se escribe, se usa este valor):
+# GEMINI_MODELO=gemini-3.6-flash

@@ -1,0 +1,6 @@
+# Configuración de pnpm para el bot.
+# minimumReleaseAge: solo paquetes publicados hace más de 24 horas (1440 minutos).
+minimumReleaseAge: 1440
+# protobufjs (dependencia de @google/genai) trae un script de instalación opcional; no se ejecuta.
+allowBuilds:
+  protobufjs: false
