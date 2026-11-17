@@ -15,6 +15,19 @@ const NUMEROS = [
 ]
 
 const HORAS = ['hora_apertura', 'hora_cierre', 'hora_inicio_contacto', 'hora_fin_contacto', 'fin_franja_manana']
+// Migración 08: descanso opcional (vacío = el negocio no cierra al mediodía).
+const DESCANSO = ['inicio_descanso', 'fin_descanso']
+
+// Revisa el descanso antes de guardar, con un mensaje claro (la base de datos
+// tiene la misma regla y rechazaría el cambio de todas formas).
+function errorDescanso(f) {
+  const ini = f.inicio_descanso, fin = f.fin_descanso
+  if (!ini && !fin) return null
+  if (!ini || !fin) return 'Escribe el inicio y el fin del descanso, o deja los dos vacíos.'
+  if (fin <= ini) return 'El fin del descanso debe ser después del inicio.'
+  if (ini <= f.hora_apertura || fin >= f.hora_cierre) return 'El descanso debe quedar entre la apertura y el cierre.'
+  return null
+}
 
 export default function Configuracion() {
   const { config, accion } = useSistema()
@@ -23,7 +36,7 @@ export default function Configuracion() {
   useEffect(() => {
     if (config && !form) {
       const f = { ...config }
-      for (const h of HORAS) f[h] = (config[h] ?? '').slice(0, 5)
+      for (const h of [...HORAS, ...DESCANSO]) f[h] = (config[h] ?? '').slice(0, 5)
       setForm(f)
     }
   }, [config, form])
@@ -40,10 +53,13 @@ export default function Configuracion() {
   const guardar = async () => {
     const ok = await accion(
       async () => {
+        const problema = errorDescanso(form)
+        if (problema) throw new Error(problema)
         const cambios = {
           nombre_negocio: form.nombre_negocio,
           dias_atencion: form.dias_atencion,
           ...Object.fromEntries(HORAS.map((h) => [h, form[h]])),
+          ...Object.fromEntries(DESCANSO.map((h) => [h, form[h] || null])),
           ...Object.fromEntries(NUMEROS.map(({ k }) => [k, Number(form[k])])),
         }
         // Los update a configuracion llevan "where id" (fila única).
@@ -87,6 +103,12 @@ export default function Configuracion() {
             </Campo>
             <Campo etiqueta="Cierre (RN-01)">
               <input type="time" className={claseEntrada} value={form.hora_cierre} onChange={cambiar('hora_cierre')} />
+            </Campo>
+            <Campo etiqueta="Inicio del descanso (RN-01)" ayuda="Por ejemplo, almuerzo. Déjalo vacío si el negocio no cierra.">
+              <input type="time" className={claseEntrada} value={form.inicio_descanso} onChange={cambiar('inicio_descanso')} />
+            </Campo>
+            <Campo etiqueta="Fin del descanso (RN-01)" ayuda="En ese rango no se agendan citas ni se ofrecen horarios.">
+              <input type="time" className={claseEntrada} value={form.fin_descanso} onChange={cambiar('fin_descanso')} />
             </Campo>
             <Campo etiqueta="Inicio del horario de contacto (RN-23)">
               <input type="time" className={claseEntrada} value={form.hora_inicio_contacto} onChange={cambiar('hora_inicio_contacto')} />

@@ -48,6 +48,7 @@ export const T = {
   fechaPasada: 'Esa fecha ya pasó. ¿Para qué día lo quieres?',
   noAtendemos: (dia, diasAtencion) => `El ${dia} no atendemos (atendemos ${diasAtencion}). ¿Qué otro día te sirve?`,
   fueraHorario: (apertura, cierre) => `Atendemos de ${apertura} a ${cierre}.`,
+  enDescanso: (inicio, fin) => `De ${inicio} a ${fin} el centro está cerrado por descanso.`,
   horaOcupada: (hhmm) => `A las ${hhmm} no hay espacio.`,
   horarios: (servicio, dia, lista, hayMas) =>
     `Para ${servicio.toLowerCase()} el ${dia} tengo estos horarios:\n${lista.map((h, i) => `${i + 1}) ${hora12(h)}`).join('\n')}\nEscribe el número del que prefieras.${hayMas ? '\nHay más horarios; si prefieres otra franja, dímelo.' : ''}`,

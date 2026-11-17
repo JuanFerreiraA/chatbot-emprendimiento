@@ -3,7 +3,8 @@
 Montada en Supabase, proyecto `wnsylarsxwmbekbfztul` (PostgreSQL 17), el 16/11/2026.
 Las migraciones aplicadas fueron: `01_schema`, `02_logica`, `03_permisos`,
 `04_avanzar_reloj_con_where`, `05_datos_demo`,
-`06_reiniciar_demo_igual_al_archivo` y (17/11/2026, etapa 3) `07_chatbot_telegram`.
+`06_reiniciar_demo_igual_al_archivo` y, en la etapa 3 (17/11/2026), `07_chatbot_telegram`
+y `08_descanso_negocio`.
 
 Para montarla de nuevo en otro proyecto, ejecutar en este orden (SQL Editor):
 
@@ -12,9 +13,11 @@ Para montarla de nuevo en otro proyecto, ejecutar en este orden (SQL Editor):
 3. `permisos.sql`: acceso por rol (anon sin acceso, authenticated = personal, service_role = chatbot).
 4. `datos_demo.sql`: crea `reiniciar_demo()` y carga la demostración.
 5. `migracion_07.sql`: soporte del bot de Telegram (vínculos, horarios disponibles, exclusión y derivación).
+6. `migracion_08.sql`: descanso del negocio (por ejemplo, almuerzo de 12:00 a 14:00). Reemplaza
+   `reiniciar_demo()` de `datos_demo.sql`, `horarios_disponibles` de la 07 y otras tres funciones.
 
 Después, `verificacion_supabase.sql` debe devolver 18 filas con `ok = true` y
-`verificacion_07.sql`, 10 filas con `ok = true`.
+`verificacion_07.sql` y `verificacion_08.sql`, 10 filas cada una con `ok = true`.
 
 ## Funciones principales
 
@@ -31,10 +34,11 @@ Después, `verificacion_supabase.sql` debe devolver 18 filas con `ok = true` y
 | `retirar_de_lista_espera(cliente, servicio)` | El cliente pide salir de la lista (RN-13) |
 | `vencer_inscripciones()` | Cierra las inscripciones vencidas (RN-12); `procesar_recuperaciones` ya la llama |
 | `horarios_disponibles(servicio, fecha, franja)` | Horarios libres de un servicio en un día y franja; sin cruces y sin tocar horarios en recuperación (RN-01, RN-02) |
+| `en_horario_atencion(inicio, fin)` | Dice si un espacio cabe en el horario actual: día, apertura, cierre y descanso (RN-01) |
 | `excluir_cliente(cliente)` | El cliente pide no recibir más mensajes (RN-31) |
 | `derivar_conversacion(cliente, motivo)` / `atender_conversacion(cliente)` | Pasar la conversación al personal y marcarla como atendida (RN-29, RN-30) |
 | `avanzar_reloj(minutos)` | Solo demostración: adelanta el reloj simulado |
-| `reiniciar_demo()` | Solo demostración: borra todo y vuelve al punto de partida |
+| `reiniciar_demo()` | Solo demostración: borra todo y vuelve al punto de partida; conserva el horario configurado (días, apertura, cierre y descanso) |
 
 El reloj simulado se configura en `configuracion.reloj_simulado`; con `null` el sistema usa la hora real.
 
@@ -44,6 +48,15 @@ El reloj simulado se configura en `configuracion.reloj_simulado`; con `null` el 
 - `pruebas_logica.sql`: después de schema, logica, permisos y datos_demo; recorre la demostración y los casos límite.
 - `verificacion_supabase.sql`: en Supabase; prueba el recorrido con el rol del panel y los permisos.
 - `verificacion_07.sql`: después de la anterior; prueba horarios disponibles, vínculos con Telegram (sobreviven a `reiniciar_demo`), permisos, exclusión y derivación.
+- `verificacion_08.sql`: después de la anterior; prueba el descanso (horarios, citas rechazadas, descansos inválidos, recuperación y `reiniciar_demo`). Al final deja el negocio sin descanso.
+
+## Descanso del negocio (migración 08)
+
+Se configura en el panel, página Configuración: inicio y fin del descanso (los dos vacíos = sin descanso).
+Con descanso, la base de datos no ofrece ni acepta citas que se crucen con él, vengan del panel, del bot
+o de una recuperación. Si se cancela una cita que quedó dentro del descanso (agendada antes de configurarlo),
+no se busca reemplazo. Las citas que ya existían dentro del descanso no se mueven: el personal las revisa.
+Los mensajes siguen el horario de contacto (RN-23), que es aparte.
 
 La tabla `vinculos_telegram` no tiene llave foránea a `clientes` a propósito: así `reiniciar_demo()` no borra los vínculos con Telegram.
 

@@ -440,6 +440,15 @@ export function crearCerebro({ repo, interprete }) {
       d.franja = d.hora >= cierre ? 'tarde' : 'manana'
       d.hora = null
     }
+    // RN-01 (migración 08): una hora dentro del descanso del negocio.
+    const iniDescanso = horaHHMM(cfg.inicio_descanso ?? null), finDescanso = horaHHMM(cfg.fin_descanso ?? null)
+    if (d.hora && iniDescanso && finDescanso && d.hora >= iniDescanso && d.hora < finDescanso) {
+      // Se busca en la franja donde termina el descanso (normalmente la tarde).
+      const franjaDespues = finDescanso >= horaHHMM(cfg.fin_franja_manana) ? 'tarde' : 'manana'
+      notas.push(`${T.enDescanso(hhmmA12(iniDescanso), hhmmA12(finDescanso))} Te busco ${franjaTexto(franjaDespues)}.`)
+      d.franja = franjaDespues
+      d.hora = null
+    }
     const dia = diaLargo(diaDeIso(d.fecha))
     if (!cfg.dias_atencion.includes(diaSemanaIso(d.fecha))) {
       d.fecha = null; guardarBorrador()
