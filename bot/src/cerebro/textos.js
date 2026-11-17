@@ -1,6 +1,6 @@
 // Textos fijos del bot (RC-01 a RC-05): español, trato de "tú", mensajes
 // cortos, sin códigos internos, un solo emoji al confirmar.
-import { fechaHora, diaLargo, hora12, NOMBRES_DIAS } from './fechas.js'
+import { fechaHora, diaLargo, hora12, hhmmA12, NOMBRES_DIAS } from './fechas.js'
 
 export const OK = '✅'
 
@@ -12,18 +12,32 @@ export const listaServicios = (servicios) => {
 }
 // Cierra la frase sin duplicar el punto de "a. m." o "p. m.".
 const conPunto = (t) => (t.endsWith('.') ? t : `${t}.`)
+const duracionTexto = (min) => (min % 60 === 0 ? `${min / 60} ${min === 60 ? 'hora' : 'horas'}` : min > 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`)
+// "de lunes a sábado" si los días son seguidos; si no, "lunes, miércoles y viernes".
+export function diasAtencionTexto(dias) {
+  const d = [...dias].sort((a, b) => a - b)
+  const seguidos = d.every((x, i) => i === 0 || x === d[i - 1] + 1)
+  if (d.length > 2 && seguidos) return `de ${NOMBRES_DIAS[d[0]]} a ${NOMBRES_DIAS[d.at(-1)]}`
+  const n = d.map((x) => NOMBRES_DIAS[x])
+  return `los ${n.length > 1 ? `${n.slice(0, -1).join(', ')} y ${n.at(-1)}` : n[0]}`
+}
+export const pesos = (v) => `$${Math.round(Number(v)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`
+export const rangoTexto = (r) => ({ pronto: '', esta_semana: ' esta semana', proxima_semana: ' la próxima semana', fin_de_semana: ' este fin de semana' })[r] ?? ''
 const primerNombre = (nombre) => String(nombre ?? '').split(' ')[0]
 
 export const T = {
   queHago: 'Puedo ayudarte a confirmar o cancelar tus citas, consultar horarios, agendar y anotarte en la lista de espera.',
   bienvenida: (negocio) =>
-    `Hola, soy el asistente virtual de ${negocio}. Puedo ayudarte a consultar horarios, agendar, anotarte en la lista de espera y confirmar o cancelar tus citas. ¿En qué te ayudo?\nSi ya eres cliente, escríbeme tu número de celular y por aquí te llegarán tus recordatorios.`,
+    `Hola, soy el asistente virtual de ${negocio}. Puedo contarte nuestros servicios y precios, mostrarte horarios libres, agendar, y confirmar, cambiar o cancelar tus citas. ¿En qué te ayudo?\nSi ya eres cliente, escríbeme tu número de celular y por aquí te llegarán tus recordatorios.`,
+  sinAsistenteSinCliente: 'En este momento no pude entender tu mensaje. Si quieres, una persona del equipo te escribe por aquí: envíame tu número de celular (10 dígitos, por ejemplo 3001234567). También puedes intentarlo de nuevo en un momento.',
   pedirTelefono: 'Para hacerlo necesito tu número de celular (10 dígitos, por ejemplo 3001234567). Así también te llegan por aquí los recordatorios de tus citas.',
   noVinculado: 'Este chat no está vinculado a ningún número.',
   vinculado: (cliente) => `Listo, ${primerNombre(cliente.nombre)}. Este chat quedó vinculado a tu número; por aquí te llegarán tus recordatorios y ofertas.`,
+  pedirNombre: 'Gracias. Ese número todavía no está registrado con nosotros. ¿Cómo te llamas? Escríbeme tu nombre y apellido.',
+  nombreNoValido: 'No alcancé a tomar tu nombre. Escríbelo solo con letras, por ejemplo: María Gómez.',
   registrado: (cliente) => `Gracias, ${primerNombre(cliente.nombre)}. Quedó tu registro con este número; por aquí te llegarán tus recordatorios.`,
-  ayuda: `Puedo ayudarte a:\n• confirmar o cancelar una cita\n• consultar horarios y agendar\n• anotarte o sacarte de la lista de espera\n• no recibir más mensajes\nEscríbeme con tus palabras, por ejemplo: «¿tienen algo el viernes en la tarde para manicure?».\n/salir desvincula este chat.`,
-  saludo: (nombre) => `Hola, ${primerNombre(nombre)}. ${'Puedo ayudarte a confirmar o cancelar tus citas, consultar horarios, agendar y anotarte en la lista de espera.'} ¿Qué necesitas?`,
+  ayuda: `Puedo ayudarte a:\n• ver nuestros servicios, precios y horario\n• consultar horarios libres y agendar\n• ver, cambiar, confirmar o cancelar tus citas\n• anotarte o sacarte de la lista de espera\n• no recibir más mensajes\nEscríbeme con tus palabras, por ejemplo: «¿tienen algo el viernes en la tarde para manicure?».\n/salir desvincula este chat.`,
+  saludo: (nombre) => `Hola, ${primerNombre(nombre)}. Puedo mostrarte horarios libres, agendar, y confirmar, cambiar o cancelar tus citas. ¿Qué necesitas?`,
   gracias: 'Con gusto. Aquí estoy si necesitas algo más.',
   queNecesitas: '¿En qué te puedo ayudar?',
   soloTexto: 'Por ahora solo entiendo mensajes de texto. ¿Me lo escribes, por favor?',
@@ -41,9 +55,33 @@ export const T = {
   segunda: (txt) => `También mencionaste: «${txt}». Cuando terminemos con esto, escríbemelo y te ayudo.`,
 
   // Servicios y fechas
+  servicios: (negocio, servicios) =>
+    `En ${negocio} ofrecemos:\n${servicios.map((x) => `• ${x.nombre} (${duracionTexto(x.duracion_minutos)})`).join('\n')}\n¿Te muestro los horarios disponibles para alguno?`,
+  horarioAtencion: (cfg) => {
+    const h = (t) => hhmmA12(String(t).slice(0, 5))
+    const descanso = cfg.inicio_descanso && cfg.fin_descanso ? `, con descanso de ${h(cfg.inicio_descanso)} a ${h(cfg.fin_descanso)}` : ''
+    return `${conPunto(`Atendemos ${diasAtencionTexto(cfg.dias_atencion)}, de ${h(cfg.hora_apertura)} a ${h(cfg.hora_cierre)}${descanso}`)} ¿Quieres que te ayude a agendar una cita?`
+  },
   queServicio: (servicios) => `¿Qué servicio te interesa? Tenemos ${listaServicios(servicios)}.`,
-  servicioNoExiste: (mencionado, servicios) => `No tenemos «${mencionado}». Nuestros servicios son ${listaServicios(servicios)}. ¿Cuál te interesa?`,
-  queDia: (servicio) => `¿Para qué día quieres ${servicio.toLowerCase()}?`,
+  servicioNoExiste: (mencionado, servicios) => `Por ahora no ofrecemos ${mencionado.toLowerCase()}. Nuestros servicios son ${listaServicios(servicios)}. ¿Te interesa alguno?`,
+  queDia: (servicio) => `¿Para qué día quieres ${servicio.toLowerCase()}? Si te da igual el día, escríbeme «lo más pronto» y te muestro los primeros horarios libres.`,
+  horariosProximos: (servicio, lista, rango, hayMas) =>
+    `Estos son los primeros horarios libres para ${servicio.toLowerCase()}${rangoTexto(rango)}:\n${lista.map((h, i) => `${i + 1}) ${diaLargo(h)}, ${hora12(h)}`).join('\n')}\nEscribe el número del que prefieras.${hayMas ? ' Si buscas otro día o franja, dímelo.' : ''}`,
+  sinCupoRango: (servicio, rango, franja) =>
+    `No encontré cupo para ${servicio.toLowerCase()}${rangoTexto(rango) || ' en las próximas tres semanas'}${franja && franja !== 'cualquiera' ? ` ${franjaTexto(franja)}` : ''}. ¿Quieres que te anote en la lista de espera para ${servicio.toLowerCase()} ${franjaTexto(franja)}? Te escribo apenas se libere un espacio.`,
+  servicioSi: (x) => `Sí, hacemos ${x.nombre.toLowerCase()}: cuesta ${pesos(x.precio)} y dura ${duracionTexto(x.duracion_minutos)}. ¿Te muestro los horarios disponibles?`,
+  precio: (x) => `${x.nombre} cuesta ${pesos(x.precio)} y dura ${duracionTexto(x.duracion_minutos)}. ¿Te muestro los horarios disponibles?`,
+  precios: (servicios) => `Estos son nuestros precios:\n${servicios.map((x) => `• ${x.nombre}: ${pesos(x.precio)} (${duracionTexto(x.duracion_minutos)})`).join('\n')}\n¿Te muestro los horarios disponibles para alguno?`,
+  ubicacion: (direccion) => `Estamos en ${conPunto(direccion.trim())} ¿Te ayudo a agendar una cita?`,
+  ubicacionSinDato: 'La dirección exacta te la comparte una persona del equipo. ¿Quieres que le pase tu mensaje para que te escriban?',
+  tusCitas: (citas) => citas.length === 1
+    ? `Tu próxima cita es ${citas[0].servicios?.nombre.toLowerCase()} el ${conPunto(fechaHora(citas[0].inicio))} Si quieres cambiarla o cancelarla, dímelo.`
+    : `Estas son tus próximas citas:\n${citas.map((c) => `• ${c.servicios?.nombre} el ${fechaHora(c.inicio)}`).join('\n')}\nSi quieres cambiar o cancelar alguna, dímelo.`,
+  sinCitasAgendar: 'No tienes citas próximas. ¿Quieres que te ayude a agendar una?',
+  retraso: 'Gracias por avisar. Ya le pasé el aviso al equipo; te escribirán por aquí si hace falta.',
+  deAcuerdo: 'Listo. Aquí estoy si necesitas algo más.',
+  risa: '😊 ¿Te ayudo con algo de tus citas?',
+  pregunta: '¿En qué te puedo ayudar? Puedo mostrarte horarios, agendar, cambiar o cancelar tus citas.',
   fechaAmbigua: (hoy) => `¿Te refieres a hoy, ${diaLargo(hoy)}, o al de la próxima semana?`,
   fechaPasada: 'Esa fecha ya pasó. ¿Para qué día lo quieres?',
   noAtendemos: (dia, diasAtencion) => `El ${dia} no atendemos (atendemos ${diasAtencion}). ¿Qué otro día te sirve?`,

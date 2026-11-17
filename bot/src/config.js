@@ -15,6 +15,7 @@ export const VARIABLES = {
   SUPABASE_SECRET_KEY: 'Clave secreta de Supabase (empieza por sb_secret_)',
   GEMINI_API_KEY: 'Clave de Gemini (Google AI Studio). Opcional: sin ella el bot usa el respaldo mínimo',
   GEMINI_MODELO: 'Opcional: modelo de Gemini (predeterminado gemini-3.6-flash)',
+  GEMINI_MODELOS_RESERVA: 'Opcional: modelos de reserva separados por comas (predeterminado gemini-3.1-flash-lite, gemini-3.5-flash-lite)',
 }
 
 export function cargarConfiguracion(entorno = process.env) {
@@ -40,6 +41,7 @@ export function cargarConfiguracion(entorno = process.env) {
     supabaseClave: leer('SUPABASE_SECRET_KEY'),
     geminiClave: leer('GEMINI_API_KEY'),
     geminiModelo: leer('GEMINI_MODELO') || 'gemini-3.6-flash',
+    geminiModelosReserva: leer('GEMINI_MODELOS_RESERVA').split(',').map((x) => x.trim()).filter(Boolean),
     // Solo para las pruebas automáticas con simuladores (no se usan en el computador del usuario).
     telegramApiRaiz: leer('TELEGRAM_API_RAIZ') || undefined,
     geminiApiRaiz: leer('GEMINI_API_RAIZ') || undefined,

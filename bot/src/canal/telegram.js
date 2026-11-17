@@ -14,6 +14,8 @@ export function crearConectorTelegram({ telegramToken, telegramApiRaiz }) {
       bot.on('message', async (ctx) => {
         if (ctx.chat?.type !== 'private') return // solo chats uno a uno
         const texto = ctx.message.text
+        // Muestra "escribiendo..." en el chat mientras el bot prepara la respuesta.
+        ctx.api.sendChatAction(ctx.chat.id, 'typing').catch(() => {})
         await manejador({
           chatId: ctx.chat.id,
           texto: texto ?? '',

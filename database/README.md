@@ -3,8 +3,8 @@
 Montada en Supabase, proyecto `wnsylarsxwmbekbfztul` (PostgreSQL 17), el 16/11/2026.
 Las migraciones aplicadas fueron: `01_schema`, `02_logica`, `03_permisos`,
 `04_avanzar_reloj_con_where`, `05_datos_demo`,
-`06_reiniciar_demo_igual_al_archivo` y, en la etapa 3 (17/11/2026), `07_chatbot_telegram`
-y `08_descanso_negocio`.
+`06_reiniciar_demo_igual_al_archivo` y, en la etapa 3 (17/11/2026), `07_chatbot_telegram`,
+`08_descanso_negocio`, `09_canal_autor_mensajes` y `10_direccion_centro`.
 
 Para montarla de nuevo en otro proyecto, ejecutar en este orden (SQL Editor):
 
@@ -15,9 +15,17 @@ Para montarla de nuevo en otro proyecto, ejecutar en este orden (SQL Editor):
 5. `migracion_07.sql`: soporte del bot de Telegram (vínculos, horarios disponibles, exclusión y derivación).
 6. `migracion_08.sql`: descanso del negocio (por ejemplo, almuerzo de 12:00 a 14:00). Reemplaza
    `reiniciar_demo()` de `datos_demo.sql`, `horarios_disponibles` de la 07 y otras tres funciones.
+7. `migracion_09.sql`: canal (telegram, whatsapp, simulador) y autor (cliente, asistente, personal) de cada mensaje.
+8. `migracion_10.sql`: dirección del centro (opcional) que el bot le da al cliente; se escribe en Configuración del panel.
 
-Después, `verificacion_supabase.sql` debe devolver 18 filas con `ok = true` y
-`verificacion_07.sql` y `verificacion_08.sql`, 10 filas cada una con `ok = true`.
+Después, `verificacion_supabase.sql` debe devolver 19 filas con `ok = true`;
+`verificacion_07.sql` y `verificacion_08.sql`, 11 filas cada una, `verificacion_09.sql`, 7 filas, y `verificacion_10.sql`, 5 filas.
+
+Las verificaciones se pueden correr con datos reales: todas sus pruebas se
+ejecutan dentro de un bloque que se deshace al final, así que no borran ni cambian
+clientes, citas, mensajes ni el horario. La última fila de cada una («Z Los datos
+reales quedan intactos») lo comprueba contando clientes, citas y mensajes antes y
+después. (Hasta el 17/11/2026 reiniciaban la demo y borraban lo que hubiera.)
 
 ## Funciones principales
 
@@ -46,9 +54,11 @@ El reloj simulado se configura en `configuracion.reloj_simulado`; con `null` el 
 
 - `pruebas_reglas.sql`: sobre una base que solo tenga `schema.sql`.
 - `pruebas_logica.sql`: después de schema, logica, permisos y datos_demo; recorre la demostración y los casos límite.
-- `verificacion_supabase.sql`: en Supabase; prueba el recorrido con el rol del panel y los permisos.
+- `verificacion_supabase.sql`: en Supabase; prueba el recorrido con el rol del panel y los permisos, sin cambiar los datos reales.
 - `verificacion_07.sql`: después de la anterior; prueba horarios disponibles, vínculos con Telegram (sobreviven a `reiniciar_demo`), permisos, exclusión y derivación.
-- `verificacion_08.sql`: después de la anterior; prueba el descanso (horarios, citas rechazadas, descansos inválidos, recuperación y `reiniciar_demo`). Al final deja el negocio sin descanso.
+- `verificacion_09.sql`: después de la 08; prueba el canal y el autor de los mensajes (personal, simulador, bot y valores inválidos).
+- `verificacion_10.sql`: después de la 09; prueba la dirección del centro (el personal la guarda, el bot la lee, valores inválidos). No llama a `reiniciar_demo()`.
+- `verificacion_08.sql`: después de la 07; prueba el descanso (horarios, citas rechazadas, descansos inválidos, recuperación y `reiniciar_demo`). No cambia el horario configurado.
 
 ## Descanso del negocio (migración 08)
 

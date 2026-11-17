@@ -37,11 +37,13 @@ function enCola(chatId, tarea) {
 canal.escuchar((m) =>
   enCola(m.chatId, async () => {
     try {
+      const inicio = Date.now()
       const r = await cerebro.procesar(m)
       for (const s of r.salientes ?? []) {
         const estado = await canal.enviar(m.chatId, s.texto)
         if (estado !== 'ok' && s.id) await repo.noEntregado(s.id)
       }
+      if (r.salientes?.length) log.info(`Respuesta enviada en ${((Date.now() - inicio) / 1000).toFixed(1)} s.`)
       if (r.motor) await motor.ejecutarMotor()
       await motor.entregarPendientes()
     } catch (e) {

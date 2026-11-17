@@ -13,9 +13,16 @@ export const INTENCIONES = [
   'cambiar_franja',          // cambiar franja o días de la inscripción
   'salir_lista',             // sácame de la lista de espera
   'no_recibir_mensajes',     // no me escriban más (RN-31)
+  'consultar_servicios',     // ¿qué servicios ofrecen? ¿qué hacen?
+  'consultar_horario',       // ¿a qué hora abren? ¿qué días atienden?
+  'consultar_precio',        // ¿cuánto cuesta? ¿qué precio tiene la limpieza?
+  'consultar_ubicacion',     // ¿dónde quedan? ¿cuál es la dirección?
+  'consultar_mis_citas',     // ¿tengo cita? ¿a qué hora es mi cita?
+  'aviso_retraso',           // voy a llegar tarde / voy en camino
+  'ayuda',                   // ¿qué puedes hacer? no entiendo cómo funciona
   'hablar_con_persona',
   'queja',
-  'fuera_de_alcance',        // precios, ubicación, promociones, temas generales, pedir datos de otros o del sistema
+  'fuera_de_alcance',        // promociones, productos, temas generales, pedir datos de otros o del sistema
   'ofensivo',
   'saludo',
   'agradecimiento',
@@ -23,6 +30,7 @@ export const INTENCIONES = [
 ]
 
 export const FRANJAS = ['manana', 'tarde', 'cualquiera']
+export const RANGOS = ['pronto', 'esta_semana', 'proxima_semana', 'fin_de_semana']
 
 // Esquema JSON que se le exige a Gemini.
 export const ESQUEMA_JSON = {
@@ -33,6 +41,7 @@ export const ESQUEMA_JSON = {
     servicio_mencionado: { type: ['string', 'null'], description: 'Lo que dijo el cliente si nombró un servicio que no está en la lista' },
     fecha: { type: ['string', 'null'], description: 'YYYY-MM-DD según el calendario, o null' },
     fecha_ambigua: { type: 'boolean' },
+    rango: { type: ['string', 'null'], enum: [...RANGOS, null], description: 'Si no da un día fijo: pronto, esta_semana, proxima_semana o fin_de_semana' },
     hora: { type: ['string', 'null'], description: 'HH:MM en 24 horas, o null' },
     franja: { type: ['string', 'null'], enum: [...FRANJAS, null] },
     dias: { type: ['array', 'null'], items: { type: 'integer' }, description: '1=lunes ... 7=domingo' },
@@ -63,6 +72,7 @@ export function validar(crudo, servicios) {
   if (!r.servicio && o.servicio_mencionado) r.servicioMencionado = String(o.servicio_mencionado).slice(0, 60)
   if (typeof o.fecha === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.fecha) && !Number.isNaN(Date.parse(o.fecha))) r.fecha = o.fecha
   if (o.fecha_ambigua === true) r.fechaAmbigua = true
+  if (!r.fecha && RANGOS.includes(o.rango)) r.rango = o.rango
   if (typeof o.hora === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(o.hora)) r.hora = o.hora
   if (FRANJAS.includes(o.franja)) r.franja = o.franja
   if (Array.isArray(o.dias)) {

@@ -18,6 +18,7 @@ Estos son los nombres exactos que lee el código:
 | `TELEGRAM_BOT_TOKEN` | Sí | Token que entrega @BotFather (números, dos puntos y letras) |
 | `GEMINI_API_KEY` | No | Clave de Google AI Studio. Sin ella el bot solo entiende 1, 2, sí y no, y pasa lo demás al personal |
 | `GEMINI_MODELO` | No | Predeterminado `gemini-3.6-flash`; cámbialo si AI Studio muestra otro nombre |
+| `GEMINI_MODELOS_RESERVA` | No | Modelos que se usan solos si el principal está saturado o tarda más de 12 s. Predeterminado `gemini-3.1-flash-lite,gemini-3.5-flash-lite`. `pnpm probar-gemini` mide cuál responde más rápido |
 
 Ejemplo de cómo debe verse (con tus valores, sin comillas ni espacios):
 
@@ -56,8 +57,16 @@ El computador debe quedar encendido y el bot corriendo durante la demostración.
 Cualquier persona puede escribirle al bot y el asistente responde de una vez, sin
 códigos: consulta de horarios, preguntas, etc. Solo cuando hace falta saber quién es
 (agendar, cancelar, lista de espera, pasar a una persona del equipo) pide el celular.
-Con el celular, el bot busca al cliente; si no existe, lo crea con su nombre de
-Telegram. Desde ahí ese chat queda vinculado y le llegan sus recordatorios y ofertas.
+Con el celular, el bot busca al cliente; si no existe, le pregunta su nombre y lo
+registra (no usa datos de Telegram, así funcionará igual en WhatsApp). Desde ahí ese
+chat queda vinculado y le llegan sus recordatorios y ofertas.
+
+El bot entiende con Gemini y, si Gemini no responde, con palabras clave
+(`src/cerebro/entender.js`): saludos, gracias, servicios, precios, horario,
+dirección (la que se escribe en Configuración del panel; si está vacía, la pasa al equipo), sus citas, aviso de que llega tarde, agendar,
+cambiar, cancelar y lista de espera. Si el cliente no da un día fijo («cuando
+tengan», «lo más pronto», «la próxima semana»), le muestra los primeros horarios
+libres. Los precios salen de la tabla de servicios que se edita en el panel.
 
 Para la demostración, cada persona del equipo escribe al bot el número de un
 cliente de la demo y queda vinculada a ese cliente (un número solo puede estar en
@@ -94,7 +103,31 @@ En el panel, la página Mensajes muestra cada conversación, si el cliente está
 vinculado a Telegram, si cada mensaje fue entregado, el aviso «Requiere personal»
 con el botón «Marcar como atendida» y un cuadro para escribirle al cliente.
 
-## 4. Estructura
+## 4. Probar las frases comunes
+
+`herramientas/frases.js` tiene unas 235 frases típicas de los clientes (con jerga,
+sin tildes y con errores de ortografía), cada una con lo que el bot debe entender.
+Para probarlas todas con Gemini real:
+
+```
+pnpm probar-frases
+```
+
+Tarda unos 10 a 15 minutos (el nivel gratuito de Gemini admite pocas consultas por
+minuto) y al final deja el resumen en `bot\resultado_frases.txt`, sin claves. Ese
+archivo es el que se le pasa a Claude para corregir lo que falle. Opciones:
+
+| Opción | Para qué |
+|---|---|
+| `pnpm probar-frases -- --grupo citas` | Solo los grupos cuyo nombre contiene «citas» |
+| `pnpm probar-frases -- --sin-gemini` | Solo palabras clave, como si Gemini no respondiera (segundos) |
+| `pnpm probar-frases -- --pausa 5000` | Más espera entre frases si Gemini responde «sin cuota» |
+
+Para agregar una frase, se copia una línea del grupo que corresponda en
+`frases.js` y se cambian el texto y lo esperado (las instrucciones están al inicio
+del archivo). No toca la base de datos ni Telegram.
+
+## 5. Estructura
 
 ```
 src/index.js              arranque, cola por chat y ciclos de entrega y motor
@@ -104,15 +137,20 @@ src/canal/telegram.js     conector de Telegram (grammy, long polling)
 src/cerebro/cerebro.js    reglas de conversación (RC) y flujos
 src/cerebro/textos.js     textos que ven los clientes
 src/cerebro/fechas.js     fechas en America/Bogota, formato de 12 horas
+src/cerebro/entender.js   atajos, palabras clave, teléfono, nombre, día, franja y hora
 src/interprete/gemini.js  intérprete con Gemini (solo devuelve una intención en JSON)
 src/interprete/esquema.js intenciones permitidas y validación
 src/interprete/respaldo.js lectura de respuestas cortas sin LLM
 src/datos/repositorio.js  consultas y funciones de la base de datos
 src/motor/motor.js        motor cada minuto y entrega de mensajes salientes
 herramientas/revisar_claves.js  revisión automática de claves (pnpm revisar-claves)
+herramientas/probar_gemini.js   qué modelo de Gemini responde más rápido (pnpm probar-gemini)
+herramientas/frases.js          banco de frases comunes y lo que se espera entender
+herramientas/clasificar.js      decide qué entendió el bot de una frase (mismo orden que el cerebro)
+herramientas/probar_frases.js   prueba el banco con Gemini real (pnpm probar-frases)
 ```
 
-## 5. Antes de hacer commit
+## 6. Antes de hacer commit
 
 ```
 pnpm revisar-claves
@@ -120,7 +158,7 @@ pnpm revisar-claves
 
 Debe decir «sin hallazgos». Si encuentra algo, no hagas commit.
 
-## 6. Límites conocidos
+## 7. Límites conocidos
 
 - El cliente se identifica escribiendo su celular y el bot no comprueba que el
   número sea suyo: quien conozca un número puede vincularse como ese cliente. En la

@@ -57,3 +57,29 @@ export const NOMBRES_DIAS = ['', 'lunes', 'martes', 'miércoles', 'jueves', 'vie
 export const horaHHMM = (t) => (typeof t === 'string' ? t.slice(0, 5) : t)
 export const hhmmA12 = (hhmm) => hora12(instante('2026-01-01', hhmm))
 export { ZONA }
+
+// Lee una fecha escrita con día y mes: "31 de diciembre", "el 24 de dic",
+// "31/12" o "31-12-2026". Sin año, es la próxima vez que llega ese día
+// (este año o el siguiente). Devuelve "YYYY-MM-DD" o null.
+export function fechaLeida(texto, ahora) {
+  const t = texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  let dia, mes, anio
+  const conNombre = t.match(/\b(\d{1,2})\s*(?:de\s+)?(ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic)[a-z]*\.?(?:\s*(?:de|del)?\s*(\d{4}))?\b/)
+  const conBarra = t.match(/\b(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?\b/)
+  if (conNombre) {
+    dia = Number(conNombre[1])
+    mes = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'].indexOf(conNombre[2] === 'set' ? 'sep' : conNombre[2]) + 1
+    anio = conNombre[3] ? Number(conNombre[3]) : null
+  } else if (conBarra) {
+    dia = Number(conBarra[1]); mes = Number(conBarra[2])
+    anio = conBarra[3] ? Number(conBarra[3].length === 2 ? `20${conBarra[3]}` : conBarra[3]) : null
+  } else return null
+  if (!(mes >= 1 && mes <= 12 && dia >= 1 && dia <= 31)) return null
+  const hoy = isoDia(ahora)
+  const armar = (a) => `${a}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`
+  const valida = (iso) => { const d = new Date(`${iso}T12:00:00Z`); return d.getUTCDate() === dia && d.getUTCMonth() + 1 === mes }
+  const anioHoy = Number(hoy.slice(0, 4))
+  let iso = armar(anio ?? anioHoy)
+  if (!anio && iso < hoy) iso = armar(anioHoy + 1)
+  return valida(iso) ? iso : null
+}

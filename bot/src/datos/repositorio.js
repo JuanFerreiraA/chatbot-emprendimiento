@@ -5,7 +5,8 @@ import { createClient } from '@supabase/supabase-js'
 
 export class ErrorBD extends Error {}
 
-export function crearRepositorio({ supabaseUrl, supabaseClave }) {
+// canal: por dónde conversa este bot ('telegram'; más adelante 'whatsapp').
+export function crearRepositorio({ supabaseUrl, supabaseClave, canal = 'telegram' }) {
   const sb = createClient(supabaseUrl, supabaseClave, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   })
@@ -21,7 +22,7 @@ export function crearRepositorio({ supabaseUrl, supabaseClave }) {
     // ----- sistema -----
     ahora: async () => new Date(await rpc('ahora')),
     configuracion: () => q(sb.from('configuracion').select('*').single()),
-    servicios: () => q(sb.from('servicios').select('id, nombre, duracion_minutos').eq('activo', true).order('id')),
+    servicios: () => q(sb.from('servicios').select('id, nombre, duracion_minutos, precio').eq('activo', true).order('id')),
     procesarRecuperaciones: () => rpc('procesar_recuperaciones'),
     registrar: (tipo, descripcion, clienteId) =>
       rpc('registrar', { p_tipo: tipo, p_regla: null, p_descripcion: descripcion, p_cliente_id: clienteId ?? null }),
@@ -49,18 +50,18 @@ export function crearRepositorio({ supabaseUrl, supabaseClave }) {
 
     // ----- mensajes y conversación -----
     async guardarEntrante(clienteId, contenido) {
-      const m = await q(sb.from('mensajes').insert({ cliente_id: clienteId, direccion: 'entrante', tipo: 'texto', contenido }).select('id').single())
+      const m = await q(sb.from('mensajes').insert({ cliente_id: clienteId, direccion: 'entrante', tipo: 'texto', contenido, autor: 'cliente', canal }).select('id').single())
       await q(sb.from('conversaciones').upsert({ cliente_id: clienteId, ultimo_mensaje_en: new Date().toISOString() }, { onConflict: 'cliente_id', ignoreDuplicates: false }))
       return m.id
     },
     referenciarEntrante: (mensajeId, ref) => q(sb.from('mensajes').update(ref).eq('id', mensajeId)),
     async guardarSaliente(clienteId, contenido, ref = {}) {
       const m = await q(sb.from('mensajes')
-        .insert({ cliente_id: clienteId, direccion: 'saliente', tipo: 'texto', contenido, entregado_en: new Date().toISOString(), ...ref })
+        .insert({ cliente_id: clienteId, direccion: 'saliente', tipo: 'texto', contenido, autor: 'asistente', canal, entregado_en: new Date().toISOString(), ...ref })
         .select('id').single())
       return m.id
     },
-    noEntregado: (mensajeId) => q(sb.from('mensajes').update({ entregado_en: null }).eq('id', mensajeId)),
+    noEntregado: (mensajeId) => q(sb.from('mensajes').update({ entregado_en: null, canal: null }).eq('id', mensajeId)),
     conversacion: (clienteId) => q(sb.from('conversaciones').select('*').eq('cliente_id', clienteId).maybeSingle()),
     contarNoEntendido: async (clienteId, valor) =>
       q(sb.from('conversaciones').upsert({ cliente_id: clienteId, intentos_no_entendidos: valor }, { onConflict: 'cliente_id' })),
@@ -76,7 +77,7 @@ export function crearRepositorio({ supabaseUrl, supabaseClave }) {
     },
     // Marca como entregado solo si nadie lo marcó antes (evita envíos dobles).
     async reservarEntrega(mensajeId) {
-      const filas = await q(sb.from('mensajes').update({ entregado_en: new Date().toISOString() })
+      const filas = await q(sb.from('mensajes').update({ entregado_en: new Date().toISOString(), canal })
         .eq('id', mensajeId).is('entregado_en', null).select('id'))
       return filas.length === 1
     },

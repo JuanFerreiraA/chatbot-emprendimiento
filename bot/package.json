@@ -7,7 +7,9 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "start": "node src/index.js",
-    "revisar-claves": "node herramientas/revisar_claves.js"
+    "revisar-claves": "node herramientas/revisar_claves.js",
+    "probar-gemini": "node herramientas/probar_gemini.js",
+    "probar-frases": "node herramientas/probar_frases.js"
   },
   "dependencies": {
     "@google/genai": "3.3.0",

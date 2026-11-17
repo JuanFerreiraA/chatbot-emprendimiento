@@ -29,6 +29,15 @@ function errorDescanso(f) {
   return null
 }
 
+// Migración 10: dirección opcional que el bot le da al cliente (5 a 200 caracteres).
+function errorDireccion(d) {
+  const t = (d ?? '').trim()
+  if (!t) return null
+  if (t.length < 5) return 'La dirección es muy corta. Escríbela completa o déjala vacía.'
+  if (t.length > 200) return 'La dirección puede tener máximo 200 caracteres.'
+  return null
+}
+
 export default function Configuracion() {
   const { config, accion } = useSistema()
   const [form, setForm] = useState(null)
@@ -37,6 +46,7 @@ export default function Configuracion() {
     if (config && !form) {
       const f = { ...config }
       for (const h of [...HORAS, ...DESCANSO]) f[h] = (config[h] ?? '').slice(0, 5)
+      f.direccion = config.direccion ?? ''
       setForm(f)
     }
   }, [config, form])
@@ -55,8 +65,11 @@ export default function Configuracion() {
       async () => {
         const problema = errorDescanso(form)
         if (problema) throw new Error(problema)
+        const problemaDireccion = errorDireccion(form.direccion)
+        if (problemaDireccion) throw new Error(problemaDireccion)
         const cambios = {
           nombre_negocio: form.nombre_negocio,
+          direccion: form.direccion.trim() || null,
           dias_atencion: form.dias_atencion,
           ...Object.fromEntries(HORAS.map((h) => [h, form[h]])),
           ...Object.fromEntries(DESCANSO.map((h) => [h, form[h] || null])),
@@ -78,6 +91,19 @@ export default function Configuracion() {
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo etiqueta="Nombre del negocio" className="sm:col-span-2">
               <input className={claseEntrada} value={form.nombre_negocio} onChange={cambiar('nombre_negocio')} />
+            </Campo>
+            <Campo
+              etiqueta="Dirección del centro"
+              ayuda="El asistente se la da al cliente que pregunta dónde quedan. Si la dejas vacía, le ofrece pasar la pregunta al personal."
+              className="sm:col-span-2"
+            >
+              <input
+                className={claseEntrada}
+                value={form.direccion}
+                maxLength={200}
+                placeholder="Por ejemplo: Calle 10 # 5-20, barrio El Poblado, Medellín"
+                onChange={cambiar('direccion')}
+              />
             </Campo>
             <div className="sm:col-span-2">
               <span className="mb-1 flex items-center gap-2 text-xs font-medium text-slate-600">

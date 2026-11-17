@@ -13,3 +13,6 @@ GEMINI_API_KEY=
 
 # Opcional (si no se escribe, se usa este valor):
 # GEMINI_MODELO=gemini-3.6-flash
+# Modelos de reserva si el principal está saturado (separados por comas):
+# GEMINI_MODELOS_RESERVA=gemini-3.1-flash-lite,gemini-3.5-flash-lite
+# Para medir qué modelo responde más rápido: pnpm probar-gemini
