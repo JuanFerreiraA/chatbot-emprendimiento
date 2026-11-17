@@ -1,0 +1,23 @@
+# ---------------------------------------------------------------
+# Archivos que Git NUNCA debe guardar en este repositorio
+# ---------------------------------------------------------------
+
+# Claves y variables de entorno (panel/.env.local, bot/.env, etc.).
+# config/panel.env SÍ se guarda: solo tiene la URL y la clave pública.
+.env
+.env.*
+!.env.ejemplo
+
+# Dependencias y compilados (se recrean con pnpm install / pnpm build)
+node_modules/
+dist/
+
+# Restos de una instalación hecha por error en la raíz (16/11/2026)
+/package.json
+/pnpm-lock.yaml
+
+# Registros y archivos del sistema
+*.log
+Thumbs.db
+desktop.ini
+.DS_Store
