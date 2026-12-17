@@ -21,3 +21,6 @@ dist/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Resultado de pnpm probar-frases (se regenera; se le pasa a Claude cuando hace falta)
+bot/resultado_frases.txt
